@@ -17,7 +17,7 @@ with st.container(key="home_intro", gap="small"):
         st.page_link("pages/roadmap.py", label="Build a learning roadmap", icon=":material/route:")
 
 st.header("Featured courses")
-st.caption("Demonstration courses and illustrative prices. They are independent of Codenixia and Udemy.")
+st.caption("Course listings and prices are for demonstration.")
 try:
     courses = list_courses()
 except CourseError as error:

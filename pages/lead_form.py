@@ -1,5 +1,7 @@
 """Public, optional lead submission form."""
 
+import os
+
 import streamlit as st
 
 from services.course_service import CourseError, list_courses
@@ -42,7 +44,10 @@ def submit_enquiry() -> None:
 
 show_navigation()
 st.title("Course Enquiry")
-st.caption("We store these details to review and follow up on your enquiry. Submitting is optional.")
+if os.getenv("NIXIA_TEMPORARY_STORAGE") == "1":
+    st.caption("Use synthetic contact details for this demo. Enquiries may be lost after a restart or redeployment.")
+else:
+    st.caption("We store these details to review and follow up on your enquiry. Submitting is optional.")
 try:
     courses = list_courses()
 except CourseError as error:

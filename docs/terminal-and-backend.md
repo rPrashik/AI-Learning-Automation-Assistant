@@ -114,7 +114,7 @@ To demonstrate against an isolated database in PowerShell, run the existing
 lead CLI with a unique temporary path and enter the synthetic details above:
 
 ```powershell
-$env:LEADS_DB_PATH = Join-Path ([System.IO.Path]::GetTempPath()) ("codenixia-demo-" + [guid]::NewGuid() + ".db")
+$env:LEADS_DB_PATH = Join-Path ([System.IO.Path]::GetTempPath()) ("nixia-demo-" + [guid]::NewGuid() + ".db")
 .\.venv\Scripts\python.exe lead_cli.py
 .\.venv\Scripts\python.exe lead_cli.py
 .\.venv\Scripts\python.exe -c "from services.automation_service import list_activities; print(list_activities())"

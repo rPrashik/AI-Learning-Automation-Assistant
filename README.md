@@ -2,10 +2,9 @@
 
 **Discover. Learn. Build Your Career.**
 
-Nixia is a learning and course discovery platform for the Codenixia
-assessment. It includes 18 demonstration courses across six categories.
-Course descriptions and INR prices are illustrative and independent of
-Codenixia and Udemy.
+Nixia is a learning and course discovery platform with 18 demonstration
+courses across six categories. Course descriptions and INR prices are
+illustrative.
 
 ## Streamlit interface
 
@@ -195,8 +194,8 @@ restored leads and activity as an authorized administrator before any cutover.
 
 ### Public release gate
 
-**Assessment deployment status** — The application runs locally. A public
-assessment URL will be recorded here after independent verification.
+**Deployment status** — The application runs locally. A public URL will be
+recorded here after independent verification.
 
 Confirm that the previously exposed Gemini key was revoked and put the
 replacement into managed runtime secrets before public deployment. Use one
@@ -209,12 +208,17 @@ The runtime needs `GOOGLE_API_KEY`, `GEMINI_MODEL`, `ADMIN_USERNAME`,
 to a new database on the private persistent disk. For Docker, mount the disk
 at `/app/data`, allow UID 10001 to write there, and use
 `/app/data/business_assistant.db`. Startup initializes the schema and seeds
-the demonstration catalogue. Use a clean database for the assessment and
+the demonstration catalogue. Use a clean database for public demos and
 keep the local `.env` and development database private.
 
-Streamlit Community Cloud uses a GitHub repository, branch, and entry point
-(`app.py` on Python 3.12 for Nixia). It does not guarantee persistence
-for local SQLite files. Render's free web service lacks persistent disks.
+For a free Streamlit Community Cloud demo, select the GitHub repository,
+`main`, `app.py`, and Python 3.12. Enter Gemini and administrator settings
+as top-level values in Streamlit Secrets and set
+`NIXIA_TEMPORARY_STORAGE = "1"`. Leave `LEADS_DB_PATH` unset so the app
+initializes a fresh local SQLite database. Use synthetic enquiries only.
+Hosted SQLite records may be lost during restarts or redeployments.
+
+Render's free web service lacks persistent disks.
 Paid Render is an option with billing approval and a permitted source for the
 image. An existing Linux VM with persistent storage can run the verified
 Docker image without a GitHub push, with HTTPS and WebSocket upgrades handled
