@@ -1,0 +1,165 @@
+:root {
+  --sp-text: #20212c;
+  --sp-muted: #656575;
+  --sp-accent: #7026cf;
+  --sp-tint: #f5f0fc;
+  --sp-surface: #f7f7fa;
+  --sp-border: #dde0e5;
+}
+
+/* Streamlit supplies the page frame; the named containers own the layout. */
+[data-testid="stMainBlockContainer"] { padding: 3.25rem clamp(1rem, 3vw, 3rem) 4rem; }
+.st-key-skillpath_shell { margin-inline: auto; }
+.st-key-skillpath_shell :is(h1, h2, h3) { letter-spacing: -.025em; }
+.st-key-skillpath_shell h1 { font-size: clamp(1.95rem, 4vw, 3.1rem); line-height: 1.1; }
+.st-key-skillpath_shell h2 { font-size: clamp(1.4rem, 2.8vw, 1.85rem); }
+.st-key-skillpath_shell h3 { font-size: 1.15rem; }
+.st-key-site_nav { padding-bottom: .35rem; border-bottom: 1px solid var(--sp-border); }
+.st-key-site_brand a { color: var(--sp-accent); font-weight: 750; font-size: 1.15rem; }
+.st-key-site_search input { border-radius: 999px; }
+.st-key-category_nav { border-bottom: 1px solid var(--sp-border); padding-bottom: .6rem; }
+.st-key-category_nav button { background: var(--sp-surface); border-radius: 999px; font-size: .86rem; }
+.st-key-home_intro { background: var(--sp-tint); border-radius: .8rem; padding: 1.2rem clamp(1rem, 3vw, 2.2rem); }
+.st-key-home_intro h1 { max-width: 26ch; }
+.st-key-home_footer { border-top: 1px solid var(--sp-border); padding-top: .8rem; }
+.st-key-catalogue_filters { background: var(--sp-surface); border-radius: .65rem; }
+
+[class*="st-key-course_tile_"] { transition: border-color .15s ease, box-shadow .15s ease; }
+[class*="st-key-course_tile_"]:hover { border-color: #cbb5e6; box-shadow: 0 3px 12px #20212c0b; }
+[class*="st-key-course_art_"] {
+  aspect-ratio: 3 / 1;
+  background: var(--sp-tint);
+  border-radius: .4rem;
+  color: var(--sp-accent);
+}
+[class*="st-key-course_art_"] p { margin: 0; font-size: 1.1rem; }
+[class*="st-key-course_title_"] h3 { min-height: 3.6em; line-height: 1.2; padding-block: 0; }
+[class*="st-key-course_summary_"] p { min-height: 4.4em; line-height: 1.4; color: var(--sp-muted); }
+[class*="st-key-course_tile_"] button { font-size: .85rem; padding-inline: .45rem; }
+
+.st-key-chat_intro { background: var(--sp-tint); border-radius: .65rem; }
+.st-key-chat_conversation { width: min(100%, 950px); margin-inline: auto; }
+.st-key-chat_conversation table { max-width: 100%; display: block; overflow-x: auto; }
+.st-key-chat_conversation pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.st-key-course_comparison pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+[class*="st-key-roadmap_step_"] { border-left: .25rem solid var(--sp-accent); }
+[class*="st-key-roadmap_step_"] pre,
+.st-key-roadmap_summary pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.st-key-admin_login_shell { max-width: 520px; margin-inline: auto; }
+.st-key-admin_kpis [data-testid="stMetric"] {
+  border: 1px solid var(--sp-border);
+  border-radius: .65rem;
+  background: var(--sp-surface);
+  padding: .9rem;
+}
+.st-key-admin_kpis [data-testid="stMetric"] label { white-space: normal; }
+.st-key-admin_kpis .st-key-priority_high label { color: #9a2c43; }
+.st-key-admin_kpis .st-key-priority_medium label { color: #835710; }
+.st-key-admin_kpis .st-key-priority_low label { color: #256149; }
+
+@media (max-width: 600px) {
+  [data-testid="stMainBlockContainer"] { padding-inline: 1rem; }
+  .st-key-site_search { max-width: 100%; }
+  [class*="st-key-course_title_"] h3, [class*="st-key-course_summary_"] p { min-height: 0; }
+  .st-key-category_nav button { font-size: .8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="st-key-course_tile_"] { transition: none; }
+}
+
+.st-key-nixia_launcher,
+.st-key-nixia_chat_hint,
+.st-key-nixia_chat_anchor {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  z-index: 50;
+}
+.st-key-nixia_launcher {
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: max-content !important;
+}
+.st-key-nixia_launcher button {
+  width: 52px;
+  height: 52px;
+  min-height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 3px 12px #20212c33;
+  animation: nixia-pop 5s ease-in-out infinite;
+}
+.st-key-nixia_launcher button p,
+.st-key-nixia_dismiss_hint button p,
+.st-key-close_nixia_chat button p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@keyframes nixia-pop {
+  0%, 78%, 100% { transform: translateY(0); }
+  86% { transform: translateY(-4px); }
+  93% { transform: translateY(0); }
+}
+.st-key-nixia_chat_hint {
+  bottom: max(82px, calc(env(safe-area-inset-bottom) + 62px));
+  width: max-content !important;
+  background: #fff;
+  border: 1px solid var(--sp-border);
+  border-radius: 8px;
+  padding: 3px 6px 3px 9px;
+  box-shadow: 0 2px 8px #20212c14;
+}
+.st-key-nixia_chat_hint p { margin: 0; font-size: .8rem; }
+.st-key-nixia_dismiss_hint button, .st-key-close_nixia_chat button {
+  min-height: 26px;
+  padding: 2px 4px;
+}
+.st-key-nixia_chat_anchor {
+  --nixia-bottom: max(84px, calc(env(safe-area-inset-bottom) + 64px));
+  --nixia-height: min(420px, calc(100dvh - var(--nixia-bottom) - 12px));
+  bottom: var(--nixia-bottom);
+  width: min(300px, calc(100vw - 40px)) !important;
+  height: var(--nixia-height);
+}
+.st-key-nixia_chat_panel {
+  height: var(--nixia-height) !important;
+  min-height: 0 !important;
+  max-height: var(--nixia-height) !important;
+  background: #fff;
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 5px 20px #20212c24;
+}
+.st-key-nixia_chat_header {
+  background: var(--sp-accent);
+  border-radius: 7px;
+  padding: 5px 8px;
+  min-height: 48px;
+}
+.st-key-nixia_chat_header p, .st-key-nixia_chat_header button { color: #fff; }
+.st-key-nixia_chat_header p { margin: 0; line-height: 1.3; }
+.st-key-nixia_chat_messages { min-height: 0; }
+.st-key-nixia_chat_messages [data-testid="stChatMessage"] {
+  max-width: 100%;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #f2f2f5;
+}
+.st-key-nixia_chat_messages [class*="st-key-nixia_user_bubble_"] [data-testid="stChatMessage"] {
+  background: var(--sp-accent);
+}
+.st-key-nixia_chat_messages [class*="st-key-nixia_user_bubble_"] [data-testid="stChatMessageContent"] * {
+  color: #fff;
+}
+.st-key-nixia_chat_messages pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.st-key-nixia_chat_messages table { max-width: 100%; display: block; overflow-x: auto; }
+.st-key-nixia_chat_messages p { font-size: .87rem; }
+.st-key-nixia_clear_chat button { min-height: 25px; padding-block: 0; }
+.st-key-nixia_clear_chat button p { font-size: .75rem; }
+@media (prefers-reduced-motion: reduce) {
+  .st-key-nixia_launcher button { animation: none; }
+}
+

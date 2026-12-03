@@ -1,0 +1,22 @@
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[server]
+address = "127.0.0.1"
+headless = true
+enableStaticServing = false
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#7026CF"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F7FA"
+textColor = "#20212C"
+borderColor = "#DDE0E5"
+baseRadius = "0.55rem"
+font = "sans serif"

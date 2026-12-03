@@ -1,0 +1,24 @@
+services:
+  nixia:
+    image: nixia:local
+    build:
+      context: .
+      target: production
+    ports:
+      - "127.0.0.1:${NIXIA_HOST_PORT:-8512}:8501"
+    environment:
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      ADMIN_PASSWORD_SALT: ${ADMIN_PASSWORD_SALT:-}
+      ADMIN_SESSION_SECONDS: ${ADMIN_SESSION_SECONDS:-1800}
+      ADMIN_LOCKOUT_SECONDS: ${ADMIN_LOCKOUT_SECONDS:-300}
+      LEADS_DB_PATH: /app/data/business_assistant.db
+    volumes:
+      - nixia-data:/app/data
+    restart: unless-stopped
+    # Inherits the image health check so both startup paths use the same probe.
+
+volumes:
+  nixia-data:
