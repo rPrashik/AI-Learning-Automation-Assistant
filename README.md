@@ -1,3 +1,4 @@
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/rprashik/ai-learning-automation-assistant?utm_source=readme&utm_medium=badge)
 # Course.hub
 
 **Discover. Learn. Build Your Career.**
