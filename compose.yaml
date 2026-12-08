@@ -18,6 +18,7 @@ services:
       TURSO_AUTH_TOKEN: ${TURSO_AUTH_TOKEN:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_APP_PASSWORD: ${SMTP_APP_PASSWORD:-}
+      NIXIA_PUBLIC_URL: ${NIXIA_PUBLIC_URL:-}
       LEADS_DB_PATH: /app/data/business_assistant.db
     volumes:
       - nixia-data:/app/data

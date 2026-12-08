@@ -6,7 +6,7 @@ import streamlit as st
 
 from config import load_config
 
-st.set_page_config(page_title="Nixia", page_icon=":material/school:", layout="wide")
+st.set_page_config(page_title="Course.hub", page_icon=":material/school:", layout="wide")
 load_config()
 
 page = st.navigation(

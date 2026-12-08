@@ -14,15 +14,13 @@ from config import get_configuration_value
 from database import db
 from utils.validators import lead_text, normalize_email
 
-SENDER_EMAIL = "nixia.enquiry@gmail.com"
-SENDER_NAME = "Nixia AI | Enquiry"
+SENDER_NAME = "Course.hub AI | Enquiry"
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 587
 SMTP_TIMEOUT_SECONDS = 10
 MAX_EMAILS_PER_MINUTE = 20
 RECIPIENT_COOLDOWN_SECONDS = 300
-SUBJECT = "Course Enquiry Received | Nixia AI – Enquiry"
-PUBLIC_URL = "https://nixia-ai-assistant.streamlit.app/"
+SUBJECT = "Course Enquiry Received | Course.hub AI – Enquiry"
 
 LOGGER = logging.getLogger(__name__)
 _RATE_LOCK = Lock()
@@ -63,7 +61,7 @@ def _optional_line(label: str, value: object) -> str:
     return f"- {label}: {value.strip()}\n"
 
 
-def build_confirmation_message(lead: dict) -> EmailMessage:
+def build_confirmation_message(lead: dict, *, sender: str, public_url: str = "") -> EmailMessage:
     """Build the approved message from the committed lead record and course row."""
     if not isinstance(lead, dict):
         raise ValueError("Stored enquiry is unavailable.")
@@ -77,9 +75,10 @@ def build_confirmation_message(lead: dict) -> EmailMessage:
     details += _optional_line("Course", lead.get("course_title"))
     details += _optional_line("Experience Level", lead.get("experience_level"))
     details += _optional_line("Preferred Timeline", lead.get("preferred_timeline"))
+    app_link = f"Explore Course.hub AI:\n{public_url}\n\n" if public_url else ""
     body = (
         f"Dear {name},\n\n"
-        "Thank you for connecting with Nixia AI Assistant by Nixia!\n\n"
+        "Thank you for connecting with Course.hub!\n\n"
         "We have successfully received your course enquiry.\n\n"
         "Your Enquiry Details:\n"
         f"{details}"
@@ -88,16 +87,16 @@ def build_confirmation_message(lead: dict) -> EmailMessage:
         "further details and enrolment guidance.\n\n"
         "In the meantime, you can explore our course catalogue, generate a "
         "personalised learning roadmap, or ask questions using our AI Learning Assistant.\n\n"
-        f"Explore Nixia AI:\n{PUBLIC_URL}\n\n"
-        "Thank you for choosing Nixia. We look forward to supporting your learning journey!\n\n"
+        f"{app_link}"
+        "Thank you for choosing Course.hub. We look forward to supporting your learning journey!\n\n"
         "Best regards,\n"
-        "Team Nixia\n"
-        "Nixia AI Assistant\n\n"
+        "Team Course.hub\n"
+        "Course.hub AI Assistant\n\n"
         "This is an automatically generated email confirming receipt of your enquiry."
     )
     message = EmailMessage()
     message["Subject"] = SUBJECT
-    message["From"] = formataddr((SENDER_NAME, SENDER_EMAIL))
+    message["From"] = formataddr((SENDER_NAME, normalize_email(sender)))
     message["To"] = recipient
     message.set_content(body)
     return message
@@ -113,13 +112,13 @@ def send_enquiry_confirmation(lead_id: int, *, db_path: db.DatabasePath = None) 
         if not username or not app_password:
             raise ValueError("SMTP credentials are incomplete.")
         username = normalize_email(username)
-        if username != SENDER_EMAIL:
-            raise ValueError("SMTP sender configuration is invalid.")
 
         lead = db.get_enquiry_confirmation_data(lead_id, db_path)
         if lead is None:
             raise ValueError("Stored enquiry is unavailable.")
-        message = build_confirmation_message(lead)
+        message = build_confirmation_message(
+            lead, sender=username, public_url=get_configuration_value("NIXIA_PUBLIC_URL"),
+        )
         _reserve_attempt(lead["email"])
         password = "".join(app_password.split())
         if not password:

@@ -1,8 +1,8 @@
-# Nixia
+# Course.hub
 
 **Discover. Learn. Build Your Career.**
 
-Nixia is a learning and course discovery platform with 18 demonstration
+Course.hub is a learning and course discovery platform with 18 demonstration
 courses across six categories. Course descriptions and INR prices are
 illustrative.
 
@@ -34,14 +34,14 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 
 Open the localhost URL printed by Streamlit, usually
 `http://127.0.0.1:8501`. Use the top navigation to move between pages and
-the floating Nixia button to open chat. The header search opens the course catalogue, and the category
-buttons apply the corresponding filter.
+the Course.hub chat button to open the assistant. Use the homepage course
+section to search by skill or filter by category.
 
 - **Home** offers course search, featured courses, categories, and roadmap navigation.
 - **Explore Courses** supports title and skill search, category and difficulty
   filters, maximum price and duration, sorting, detail pages, and comparison
   of up to three database records.
-- **Nixia** opens from the floating chat button and helps visitors find courses,
+- **Course.hub** opens from the floating chat button and helps visitors find courses,
   compare options, and navigate to details, enquiries, or the roadmap. Gemini
   extracts intent and filters, then selects from eligible SQLite course IDs.
   The widget validates IDs and renders course facts directly from the database.
@@ -51,7 +51,7 @@ buttons apply the corresponding filter.
   IDs before rendering exercises, projects, outcomes, and course links.
 - **Course Enquiry** accepts optional enquiries with explicit consent and can
   preselect a course from the explorer or roadmap. Submission returns a lead ID.
-- **Admin Dashboard** requires credentials created with
+- **Admin Dashboard** is available at `/admin` and requires credentials created with
   `.\.venv\Scripts\python.exe setup_admin.py`. Choose a username and enter a
   new password of 8 to 1,024 characters twice. Restart Streamlit after setup
   and use those credentials on the dashboard. The dashboard shows lead
@@ -91,7 +91,7 @@ and tables using lighter Streamlit components.
 | Path | Purpose |
 | --- | --- |
 | `app.py` and `pages/` | Streamlit entry point and application sections |
-| `ui/` | Layout, course catalogue components, and the floating Nixia widget |
+| `ui/` | Layout, course catalogue components, and the floating Course.hub widget |
 | `services/` and `prompts/` | Gemini and LangChain integration, course and roadmap logic, leads, and administrator authentication |
 | `database/` | Local SQLite, Turso selection and compatibility adapter, schema, and demo course seeding |
 | `utils/` | Shared input validation |
@@ -140,12 +140,13 @@ remote driver does not support SQLite custom SQL functions.
 ## Enquiry confirmation email
 
 After a new enquiry and its creation/scoring activity rows commit, the app sends
-the learner a confirmation from `nixia.enquiry@gmail.com` through Gmail SMTP
-using STARTTLS. Configure `SMTP_USERNAME` as `nixia.enquiry@gmail.com` and
+the learner a confirmation through Gmail SMTP using STARTTLS. Configure
+`SMTP_USERNAME` as a Gmail address you control and
 `SMTP_APP_PASSWORD` as a Gmail App Password in the ignored local `.env` file or
 as top-level Streamlit Community Cloud Secrets. Never use a normal Gmail account
 password or add the app password to source control. The included `.env.example`
-contains placeholders only.
+contains placeholders only. Set `NIXIA_PUBLIC_URL` to your hosted app URL
+to include its link in confirmation emails.
 
 Email delivery failures do not roll back or hide a saved enquiry. Successful
 and failed send attempts are recorded in `activity_logs` without contact details.

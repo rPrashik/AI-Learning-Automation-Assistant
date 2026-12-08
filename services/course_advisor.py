@@ -1,4 +1,4 @@
-﻿"""Catalogue-grounded, structured replies for the floating Nixia advisor."""
+﻿"""Catalogue-grounded, structured replies for the floating Course.hub advisor."""
 
 import json
 import re
@@ -280,7 +280,7 @@ def advise(
         )
     if re.fullmatch(r"(?:hi+|hii+|hey+|hello)[.! ]*", question, re.I):
         return AdvisorReply(
-            "Hi! I’m Nixia, the AI Course Advisor for SkillPath AI. What would you like to learn?",
+            "Hi! I’m the Course.hub AI Course Advisor. What would you like to learn?",
             "clarification_required",
         )
     catalogue = list_courses() if previous_ids else []
@@ -292,7 +292,7 @@ def advise(
     ], invoke, conversation)
     kind = intent["intent"]
     if kind == "greeting":
-        return AdvisorReply("I’m Nixia, the AI Course Advisor for SkillPath AI. What would you like to learn?",
+        return AdvisorReply("I’m the Course.hub AI Course Advisor. What would you like to learn?",
                             "clarification_required")
     if kind == "unrelated":
         return AdvisorReply("I can help with courses, learning skills, and study plans.", "no_match")

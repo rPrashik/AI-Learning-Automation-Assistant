@@ -200,10 +200,9 @@ def test_course_validation_and_atomic_score_event_failure(path):
 
 def test_home_to_course_to_prefilled_enquiry(path):
     app = AppTest.from_file(APP, default_timeout=15).run()
-    assert not app.exception and app.title[0].value == "Your next skill starts here."
-    app.text_input(key="global_course_query").set_value("pandas")
-    next(button for button in app.button if button.label == "Search courses").click().run()
-    assert not app.exception and app.title[0].value == "Explore Courses"
+    assert not app.exception and "Explore courses" in [element.value for element in app.header]
+    app.text_input(key="home_course_query").set_value("pandas").run()
+    assert not app.exception
     assert "Python for Data Science" in [element.value for element in app.subheader]
     next(button for button in app.button if button.label == "View details").click().run()
     assert "Python for Data Science" in [element.value for element in app.header]
@@ -235,15 +234,17 @@ def test_roadmap_page_displays_plan_and_links_to_catalogue(path, monkeypatch):
     assert course["title"] in [item.value for item in app.header]
 
 
-def test_top_category_navigation_applies_course_filter(path):
+def test_home_category_pills_apply_course_filter(path):
     app = AppTest.from_file(APP, default_timeout=15).run()
-    app.button(key="nav_category_5").click().run()
-    assert not app.exception and app.title[0].value == "Explore Courses"
-    assert app.selectbox(key="catalogue_category").value == "Finance"
+    app.session_state["home_course_category"] = "Finance"
+    app.run()
+    assert not app.exception
     titles = {item.value for item in app.subheader}
     assert "Accounting for Beginners" in titles
     assert "Python Programming" not in titles
     courses = list_courses(category="Finance")[:2]
+    app.switch_page("pages/courses.py").run()
+    app.selectbox(key="catalogue_category").select("Finance").run()
     app.multiselect(key="compare_ids").set_value([item["id"] for item in courses]).run()
     assert not app.exception
     captions = [item.value for item in app.caption]

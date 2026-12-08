@@ -96,10 +96,10 @@ def show_login() -> None:
             + PASSWORD_LENGTH_GUIDANCE
         )
         return
-    if message := st.session_state.pop("admin_login_error", None):
-        st.error(message)
-    with st.container(key="admin_login_shell"):
-        with st.form("admin_login"):
+    with st.container(key="admin_login_shell", border=True):
+        if message := st.session_state.pop("admin_login_error", None):
+            st.error(message)
+        with st.form("admin_login", border=False):
             st.subheader("Administrator sign-in")
             st.text_input("Username", max_chars=101, key="admin_username")
             st.text_input(
@@ -315,7 +315,7 @@ def show_leads(token: str) -> None:
             st.rerun()
 
 
-show_navigation()
+show_navigation(on_admin_page=True)
 st.title("Admin Dashboard")
 token = st.session_state.get("admin_token")
 if token is None:

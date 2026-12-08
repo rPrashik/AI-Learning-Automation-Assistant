@@ -118,10 +118,10 @@ def test_floating_chat_opens_in_place_and_shares_history(workspace, monkeypatch)
     assert any(item.value == "Can we help?" for item in app.markdown)
     click(app, "Dismiss chat hint")
     assert not any(item.value == "Can we help?" for item in app.markdown)
-    click(app, "Open Nixia chat")
+    click(app, "Open Course.hub chat")
     assert not app.exception and app.title[0].value == "Your next skill starts here."
     greeting = app.chat_message[0].markdown[0].value
-    assert "What may I help you with?" in greeting
+    assert "How can I help?" in greeting
     assert {
         "nixia_start_roadmap", "nixia_start_explore", "nixia_start_enquiry",
         "nixia_start_recommendation", "nixia_start_topic",
@@ -130,13 +130,13 @@ def test_floating_chat_opens_in_place_and_shares_history(workspace, monkeypatch)
     assert app.chat_message[-1].markdown[0].value == "A sample reply."
     click(app, "Minimize")
     assert not app.chat_message
-    click(app, "Open Nixia chat")
+    click(app, "Open Course.hub chat")
     assert app.chat_message[-1].markdown[0].value == "A sample reply."
-    click(app, "Minimize Nixia chat")
+    click(app, "Minimize Course.hub chat")
     app.switch_page("pages/chatbot.py").run()
     assert app.chat_message[-1].markdown[0].value == "A sample reply."
-    click(app, "Open Nixia chat")
-    app.button(key="nav_explore").click().run()
+    click(app, "Open Course.hub chat")
+    app.switch_page("pages/courses.py").run()
     assert app.title[0].value == "Explore Courses"
     assert app.chat_message[-1].markdown[0].value == "A sample reply."
     click(app, "Clear Chat")
@@ -266,7 +266,7 @@ def test_course_advisor_to_enquiry_to_admin(workspace, password, monkeypatch):
 
     monkeypatch.setattr(llm_service, "invoke_model", provider)
     public = open_page("courses")
-    click(public, "Open Nixia chat")
+    click(public, "Open Course.hub chat")
     public.chat_input(key="nixia_quick_question").set_value("Recommend an SQL course").run()
     public.button(key=f"nixia_course_0_{course_id}_view").click().run()
     assert course["title"] in [item.value for item in public.header]

@@ -1,44 +1,39 @@
-"""Native navigation and shared presentation for Nixia."""
+"""Native navigation and shared presentation for Course.hub."""
 
 import streamlit as st
 
-from services.course_service import CATEGORIES
 from ui.chat_widget import show_chat_widget
 
 
 def explore(**filters: str) -> None:
-    """Send the selected header filters to the existing course explorer."""
+    """Send the selected filters to the existing course explorer."""
     st.session_state.catalogue_prefill = filters
     st.session_state.pop("course_detail", None)
     st.switch_page("pages/courses.py")
 
 
-def show_navigation() -> None:
+def show_navigation(*, home: bool = False, on_admin_page: bool = False) -> None:
     """Present responsive site navigation on every page."""
     with st.container(key="site_nav", horizontal=True, vertical_alignment="center", gap="small"):
         with st.container(key="site_brand", width="content"):
-            st.page_link("pages/home.py", label="Nixia", icon=":material/school:")
-        if st.button("Explore Courses", key="nav_explore"):
-            explore()
-        with st.container(key="site_search", width=395):
-            with st.form("global_course_search", border=False):
-                with st.container(horizontal=True, vertical_alignment="center", gap="xsmall"):
-                    query = st.text_input(
-                        "Search the course catalogue", label_visibility="collapsed",
-                        placeholder="Search courses or skills", max_chars=150,
-                        key="global_course_query", width=230,
-                    )
-                    submit = st.form_submit_button("Search courses", icon=":material/search:")
-                if submit:
-                    explore(catalogue_search=query)
-        for route, label in (
-            ("roadmap", "AI Learning Roadmap"),
-            ("lead_form", "Course Enquiry"), ("admin", "Admin"),
-        ):
-            st.page_link(f"pages/{route}.py", label=label)
+            st.html(
+                '<a class="coursehub-wordmark" href="./" aria-label="Course.hub home">'
+                'Course<span class="coursehub-wordmark-dot">.</span>'
+                '<span class="coursehub-wordmark-hub">hub</span></a>'
+            )
+        prefix = "" if home else "./"
+        with st.container(key="site_section_links"):
+            st.html(
+                '<nav class="section-links" aria-label="Homepage sections">'
+                f'<a href="{prefix}#explore-courses">Explore courses</a>'
+                f'<a href="{prefix}#how-it-works">How it works</a>'
+                f'<a href="{prefix}#about">About</a>'
+                '</nav>'
+            )
 
-    with st.container(key="category_nav", horizontal=True, gap="small"):
-        for index, category in enumerate(CATEGORIES):
-            if st.button(category, key=f"nav_category_{index}"):
-                explore(catalogue_category=category)
-        show_chat_widget()
+        with st.container(key="site_actions", horizontal=True, vertical_alignment="center",
+                          width="content", gap="small"):
+            if not on_admin_page:
+                with st.container(key="site_admin_login", width="content"):
+                    st.page_link("pages/admin.py", label="Admin login", icon=":material/lock:")
+            show_chat_widget()

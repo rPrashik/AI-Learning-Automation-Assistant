@@ -13,10 +13,10 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-primaryColor = "#7026CF"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F7F7FA"
-textColor = "#20212C"
-borderColor = "#DDE0E5"
+primaryColor = "#173E35"
+backgroundColor = "#F7F7EF"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#172521"
+borderColor = "#DCE2D7"
 baseRadius = "0.55rem"
 font = "sans serif"

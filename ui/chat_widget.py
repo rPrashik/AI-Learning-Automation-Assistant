@@ -1,4 +1,4 @@
-"""Compact Nixia chat using the existing session history and request pipeline."""
+"""Compact Course.hub chat using the existing session history and request pipeline."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from ui.catalogue import enquire, open_course
 from ui.chat_controls import allow_request, show_message
 from utils.validators import MAX_QUESTION_CHARS, validate_question
 
-GREETING = "Hii! I'm Nixia. What may I help you with? Choose a path below or ask me a question."
+GREETING = "Hi! I'm the Course.hub assistant. How can I help? Choose a path below or ask me a question."
 ACTION_PAGES = {
     "courses": ("pages/courses.py", "Explore Courses"),
     "roadmap": ("pages/roadmap.py", "Open Learning Roadmap"),
@@ -107,7 +107,7 @@ def show_chat_widget() -> None:
     is_open = st.session_state.get("nixia_chat_open", False)
     with st.container(key="nixia_launcher", width="content"):
         st.button(
-            "Minimize Nixia chat" if is_open else "Open Nixia chat",
+            "Minimize Course.hub chat" if is_open else "Open Course.hub chat",
             icon=":material/smart_toy:", type="primary", key="nixia_chat_toggle",
             on_click=set_chat_open, args=(not is_open,),
         )
@@ -133,7 +133,7 @@ def show_chat_widget() -> None:
         ):
             with st.container(key="nixia_chat_header", horizontal=True,
                               horizontal_alignment="distribute", vertical_alignment="center"):
-                st.markdown(":material/smart_toy: **Nixia**  \nAI Learning Assistant", width="content")
+                st.markdown(":material/smart_toy: **Course.hub**  \nAI Learning Assistant", width="content")
                 st.button(
                     "Minimize", icon=":material/remove:", type="tertiary",
                     key="close_nixia_chat", on_click=set_chat_open, args=(False,),

@@ -30,7 +30,7 @@ def mock_model(intent, calls=None, *, selection=None):
 
 
 @pytest.mark.parametrize(("question", "intent", "status", "contains"), [
-    ("Hi.", {}, "clarification_required", "Nixia"),
+    ("Hi.", {}, "clarification_required", "Course.hub"),
     ("Do we have data science skills?", {"intent": "availability", "skills": ["data science"]},
      "exact_match", "active demonstration courses"),
     ("Do we have Python courses?", {"intent": "availability", "skills": ["Python"]},

@@ -77,7 +77,7 @@ def smtp(monkeypatch):
     monkeypatch.setattr(email_service.smtplib, "SMTP", FakeSMTP)
     monkeypatch.setattr(
         email_service, "get_configuration_value",
-        lambda name: {"SMTP_USERNAME": email_service.SENDER_EMAIL,
+        lambda name: {"SMTP_USERNAME": "owner@example.test",
                       "SMTP_APP_PASSWORD": "synthetic app password"}.get(name, ""),
     )
     return FakeSMTP
@@ -102,9 +102,9 @@ def test_message_uses_stored_details_and_excludes_internal_scoring():
         "course_title": "Python Programming", "experience_level": "Beginner",
         "preferred_timeline": "Within one month", "lead_score": 99,
         "lead_priority": "High",
-    })
+    }, sender="owner@example.test")
     assert message["Subject"] == email_service.SUBJECT
-    assert parseaddr(message["From"]) == (email_service.SENDER_NAME, email_service.SENDER_EMAIL)
+    assert parseaddr(message["From"]) == (email_service.SENDER_NAME, "owner@example.test")
     assert message["To"] == "learner@example.test"
     body = message.get_content()
     for expected in ("Synthetic Learner", "Enquiry ID: 73", "Python Programming",
@@ -117,7 +117,7 @@ def test_missing_optional_data_is_omitted():
     message = email_service.build_confirmation_message({
         "id": 1, "full_name": "Synthetic Learner", "email": "learner@example.test",
         "course_title": None, "experience_level": None, "preferred_timeline": None,
-    })
+    }, sender="owner@example.test")
     body = message.get_content()
     assert "- Course:" not in body
     assert "- Experience Level:" not in body
@@ -146,7 +146,7 @@ def test_smtp_uses_verified_starttls_bounded_timeout_and_authentication(path, sm
     client, = smtp.instances
     assert (client.host, client.port, client.timeout) == ("smtp.gmail.com", 587, 10)
     assert client.started_tls
-    assert client.login_details == (email_service.SENDER_EMAIL, "syntheticapppassword")
+    assert client.login_details == ("owner@example.test", "syntheticapppassword")
     assert len(client.messages) == 1
     assert f"Enquiry ID: {lead_id}" in client.messages[0].get_content()
 
@@ -156,7 +156,7 @@ def test_invalid_recipient_is_rejected_without_smtp(address, smtp):
     with pytest.raises(ValueError):
         email_service.build_confirmation_message({
             "id": 1, "full_name": "Synthetic Learner", "email": address,
-        })
+        }, sender="owner@example.test")
     assert smtp.instances == []
 
 
