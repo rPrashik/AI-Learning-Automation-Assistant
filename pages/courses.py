@@ -48,6 +48,7 @@ def show_details(course_id: int) -> None:
             st.text(course[key])
 
 
+@st.fragment
 def show_catalogue() -> None:
     all_courses = list_courses()
     by_id = {item["id"]: item["title"] for item in all_courses}

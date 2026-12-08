@@ -1,12 +1,11 @@
 ﻿"""Build and validate a structured Gemini learning roadmap."""
 
-import json
+from __future__ import annotations
 
-from langchain_core.messages import HumanMessage, SystemMessage
+import json
 
 from prompts.roadmap_prompt import ROADMAP_PROMPT
 from services.course_service import list_courses, relevant_courses
-from services.llm_service import ChatError, invoke_model
 from utils.validators import EXPERIENCE_LEVELS, lead_text
 
 TEXT_FIELDS = ("assessment", "required_skills", "skill_gaps", "expected_outcomes")
@@ -32,6 +31,13 @@ ROADMAP_SCHEMA = {
     },
     "required": [*TEXT_FIELDS, "milestones"],
 }
+
+
+def invoke_model(*args, **kwargs):
+    """Load the Gemini client only when a roadmap is requested."""
+    from services.llm_service import invoke_model as invoke
+
+    return invoke(*args, **kwargs)
 
 
 def validate_roadmap(value: object, courses: list[dict], weeks: int) -> dict:
@@ -70,6 +76,8 @@ def validate_roadmap(value: object, courses: list[dict], weeks: int) -> dict:
         result["milestones"] = milestones
         return result
     except (AttributeError, KeyError, TypeError, ValueError):
+        from services.llm_service import ChatError
+
         raise ChatError("The roadmap response could not be validated. Try generating it again.") from None
 
 
@@ -78,6 +86,8 @@ def generate_roadmap(
     hours_per_week: int, weeks: int, interests: str, budget: int | None,
 ) -> dict:
     """Validate a learning profile and request a bounded study plan."""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
     profile = {
         "background": lead_text(background, "Background", 350, 1),
         "target_role": lead_text(target_role, "Target role", 120, 1),

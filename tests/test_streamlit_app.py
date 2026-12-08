@@ -19,6 +19,8 @@ APP = Path(__file__).resolve().parents[1] / "app.py"
 def workspace(tmp_path, monkeypatch):
     database = tmp_path / "interface.db"
     monkeypatch.setenv("LEADS_DB_PATH", str(database))
+    monkeypatch.setenv("TURSO_DATABASE_URL", "")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "")
     monkeypatch.setenv("GOOGLE_API_KEY", "mock-key")
     monkeypatch.setenv("ADMIN_LOCKOUT_SECONDS", "300")
     monkeypatch.setenv("ADMIN_SESSION_SECONDS", "1800")
@@ -118,7 +120,12 @@ def test_floating_chat_opens_in_place_and_shares_history(workspace, monkeypatch)
     assert not any(item.value == "Can we help?" for item in app.markdown)
     click(app, "Open Nixia chat")
     assert not app.exception and app.title[0].value == "Your next skill starts here."
-    assert app.chat_message[0].markdown[0].value == "Hii! I'm Nixia. How may I help you?"
+    greeting = app.chat_message[0].markdown[0].value
+    assert "What may I help you with?" in greeting
+    assert {
+        "nixia_start_roadmap", "nixia_start_explore", "nixia_start_enquiry",
+        "nixia_start_recommendation", "nixia_start_topic",
+    }.issubset({button.key for button in app.button})
     app.chat_input(key="nixia_quick_question").set_value("What is revenue?").run()
     assert app.chat_message[-1].markdown[0].value == "A sample reply."
     click(app, "Minimize")

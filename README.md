@@ -6,6 +6,21 @@ Nixia is a learning and course discovery platform with 18 demonstration
 courses across six categories. Course descriptions and INR prices are
 illustrative.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    Visitor["Visitor or administrator"] --> Streamlit["Streamlit app.py"]
+    Streamlit --> Pages["Pages and UI components"]
+    Pages --> Services["Course, lead, AI, and admin services"]
+    Services --> LocalDB[("Local SQLite: courses, leads, activity")]
+    Services --> Turso[("Turso Cloud: persistent courses, leads, activity")]
+    Seed["database/seed_courses.py"] --> LocalDB
+    Seed --> Turso
+    Services --> LangChain["LangChain Gemini integration"]
+    LangChain --> Gemini["Google Gemini API"]
+```
+
 ## Streamlit interface
 
 Use Python 3.12. From the project folder in VS Code PowerShell, run:
@@ -47,7 +62,15 @@ buttons apply the corresponding filter.
   enquiries. Status changes record a `LEAD_STATUS_UPDATED` event.
 
 Set `GOOGLE_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite` in your ignored
-local `.env` for the verified model. The app shares one request budget across
+local `.env` for the verified model. For persistent hosted lead and activity
+storage, also set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`; when both
+are present, all database operations use Turso and a connection failure is
+reported as a storage error without falling back to temporary SQLite. When
+neither is present, the app keeps using local SQLite at
+`data/business_assistant.db` (or `LEADS_DB_PATH`). Streamlit Community Cloud
+secrets with these top-level names are exposed to the application as
+environment variables. Do not place either value in source files or commit
+local secret files. The app shares one request budget across
 chat and roadmap generation. Neither workflow requires contact details.
 
 The app binds to localhost. Chat limits are five requests per browser session
@@ -70,9 +93,9 @@ and tables using lighter Streamlit components.
 | `app.py` and `pages/` | Streamlit entry point and application sections |
 | `ui/` | Layout, course catalogue components, and the floating Nixia widget |
 | `services/` and `prompts/` | Gemini and LangChain integration, course and roadmap logic, leads, and administrator authentication |
-| `database/` | SQLite schema, migrations, and demo course seeding |
+| `database/` | Local SQLite, Turso selection and compatibility adapter, schema, and demo course seeding |
 | `utils/` | Shared input validation |
-| `tests/` | Automated service and Streamlit tests |
+| `tests/` | Automated service, adapter, Streamlit, and optional live Turso tests |
 | `Dockerfile` and `compose.yaml` | Linux container build and local persistent storage |
 | `docs/` | [Terminal tools and backend reference](docs/terminal-and-backend.md) |
 
@@ -83,16 +106,52 @@ template.
 ## Deployment prerequisites
 
 Use Python 3.12 and upgrade pip in the build environment before installing
-dependencies. Configure `GOOGLE_API_KEY` and the administrator variables using
-the host's secret manager or injected environment variables. Keep the SQLite
-file on a private, persistent volume using `LEADS_DB_PATH` and maintain
-backups. Local SQLite files are unencrypted by default.
+dependencies. Configure `GOOGLE_API_KEY`, the administrator variables and
+both Turso variables using the host's secret manager or injected environment
+variables. Streamlit Community Cloud uses Turso when both database secrets are
+present; do not rely on its local filesystem for persistent records. Local
+development and Docker continue to use SQLite when Turso is not configured.
+Local SQLite files are unencrypted by default.
 
 For an approved deployment, set the server bind address and port with
 `--server.address` and `--server.port` as required by the host. Terminate HTTPS
 at the reverse proxy or load balancer, restrict origins to the site, and keep
 Streamlit's XSRF protection enabled. The local configuration explicitly
 disables static-file serving and browser exception details.
+
+## Persistent database configuration
+
+Local development and Docker use the existing SQLite database when neither
+`TURSO_DATABASE_URL` nor `TURSO_AUTH_TOKEN` is set. Configure both variables
+to use the existing Turso Cloud database for courses, leads, and activity
+logs. Supplying only one is an error. If Turso is unavailable, storage
+operations fail safely; the application does not switch to temporary SQLite.
+The `libsql-py` adapter preserves the application's sqlite-style row access,
+named parameter bindings, and transactions. Initialization and seeding are
+idempotent and preserve database rows.
+
+Add both variables as top-level Streamlit Community Cloud secrets, or to the
+ignored local `.env` file for local use. Compose passes them through from
+`.env`; leave both empty to retain the local SQLite volume. Do not commit
+database credentials or `.streamlit/secrets.toml`. Remote search retains the
+existing casefold matching by filtering returned records in Python, since the
+remote driver does not support SQLite custom SQL functions.
+
+## Enquiry confirmation email
+
+After a new enquiry and its creation/scoring activity rows commit, the app sends
+the learner a confirmation from `nixia.enquiry@gmail.com` through Gmail SMTP
+using STARTTLS. Configure `SMTP_USERNAME` as `nixia.enquiry@gmail.com` and
+`SMTP_APP_PASSWORD` as a Gmail App Password in the ignored local `.env` file or
+as top-level Streamlit Community Cloud Secrets. Never use a normal Gmail account
+password or add the app password to source control. The included `.env.example`
+contains placeholders only.
+
+Email delivery failures do not roll back or hide a saved enquiry. Successful
+and failed send attempts are recorded in `activity_logs` without contact details.
+An exact duplicate submission is rejected before email delivery. SMTP uses a
+10-second timeout, a process-local limit of 20 attempts per minute, and a
+five-minute cooldown per recipient. Tests mock SMTP and never send real email.
 
 Run a single instance for a supervised demonstration. Login lockout, admin
 sessions, and AI request budgets are process-local and reset with a restart.
@@ -129,7 +188,7 @@ by default and supports a hosting platform's `PORT` or
 check uses the same port and the Streamlit health endpoint.
 
 Compose reads the local ignored `.env` and passes only the explicitly listed
-Gemini and administrator settings. Use `.env.example` for placeholders when
+Gemini, administrator and Turso settings. Use `.env.example` for placeholders when
 setting up a fresh workspace. Existing administrator settings can be reused
 locally. For a fresh setup, run `setup_admin.py` on the host using the local
 Python environment, then run `docker compose up -d --force-recreate nixia`

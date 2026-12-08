@@ -24,3 +24,18 @@ def get_gemini_model() -> str:
     return os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
 
 
+def get_configuration_value(name: str, default: str = "") -> str:
+    """Read a local environment setting or a top-level Streamlit Secret."""
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
+    try:
+        import streamlit as st
+
+        value = st.secrets.get(name, default)
+    except Exception:
+        # Streamlit Secrets are unavailable during ordinary local module imports.
+        return default
+    return str(value).strip() if value is not None else default
+
+

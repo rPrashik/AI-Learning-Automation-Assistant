@@ -41,4 +41,4 @@ def show_navigation() -> None:
         for index, category in enumerate(CATEGORIES):
             if st.button(category, key=f"nav_category_{index}"):
                 explore(catalogue_category=category)
-    show_chat_widget()
+        show_chat_widget()

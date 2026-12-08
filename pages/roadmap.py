@@ -4,7 +4,6 @@ import streamlit as st
 
 from config import get_google_api_key
 from services.course_service import CourseError
-from services.llm_service import ChatError
 from services.roadmap_service import EXPERIENCE_LEVELS, generate_roadmap
 from ui.catalogue import course_card
 from ui.chat_controls import allow_request
@@ -32,6 +31,8 @@ with st.form("roadmap_profile"):
     submitted = st.form_submit_button("Generate roadmap", type="primary", disabled=not has_key)
 
 if submitted:
+    from services.llm_service import ChatError
+
     try:
         if not background.strip() or not target.strip():
             raise ValueError("Enter your background and target role.")

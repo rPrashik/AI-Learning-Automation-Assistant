@@ -1,5 +1,7 @@
 """Shared server-side limits for Streamlit AI requests."""
 
+from __future__ import annotations
+
 from collections import deque
 from contextlib import nullcontext
 from threading import Lock
@@ -7,7 +9,6 @@ from time import monotonic
 
 import streamlit as st
 
-from services import llm_service
 from utils.validators import validate_question
 
 
@@ -32,6 +33,8 @@ def answer_question(
     question: str, history: llm_service.Conversation, conversation, *, compact: bool = False,
 ) -> None:
     """Validate and submit a question through the shared request budget."""
+    from services import llm_service
+
     try:
         question = validate_question(question)
         if not allow_request():

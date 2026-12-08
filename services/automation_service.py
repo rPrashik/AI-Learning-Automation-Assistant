@@ -9,6 +9,8 @@ from services.scoring_service import lead_priority
 LEAD_CREATED = "LEAD_CREATED"
 LEAD_SCORED = "LEAD_SCORED"
 LEAD_STATUS_UPDATED = "LEAD_STATUS_UPDATED"
+ENQUIRY_CONFIRMATION_EMAIL_SENT = "ENQUIRY_CONFIRMATION_EMAIL_SENT"
+ENQUIRY_CONFIRMATION_EMAIL_FAILED = "ENQUIRY_CONFIRMATION_EMAIL_FAILED"
 ACTIVITY_ERROR = "Activity storage is unavailable. Try again later."
 
 
@@ -56,6 +58,18 @@ def record_lead_score(conn: sqlite3.Connection, lead_id: int, score: int) -> Non
         conn, lead_id, LEAD_SCORED, f"Lead scored {score}/100 ({lead_priority(score)} priority).",
         datetime.now(UTC).isoformat(),
     )
+
+
+def record_confirmation_email(conn: sqlite3.Connection, lead_id: int, sent: bool) -> None:
+    """Record a generic delivery outcome without copying customer information."""
+    if type(sent) is not bool:
+        raise ValueError("Email delivery status must be true or false.")
+    event_type, description = (
+        (ENQUIRY_CONFIRMATION_EMAIL_SENT, "Enquiry confirmation email sent.")
+        if sent else
+        (ENQUIRY_CONFIRMATION_EMAIL_FAILED, "Enquiry confirmation email failed.")
+    )
+    db.insert_activity(conn, lead_id, event_type, description, datetime.now(UTC).isoformat())
 
 
 def record_status_change(

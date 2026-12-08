@@ -2,11 +2,13 @@
 
 import os
 import sqlite3
+import threading
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Iterator
 
+from database.remote_adapter import RemoteConnection
 from database.seed_courses import seed_courses
 
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "business_assistant.db"
@@ -20,13 +22,130 @@ LEAD_COLUMNS = (
     ("lead_score", "INTEGER CHECK (lead_score BETWEEN 0 AND 100)"),
     ("lead_priority", "TEXT CHECK (lead_priority IN ('High', 'Medium', 'Low'))"),
 )
+_INITIALIZATION_LOCK = threading.RLock()
+_INITIALIZED_DATABASES: dict[tuple, int | None] = {}
+_INITIALIZED_DATABASE_REVISIONS: dict[tuple, tuple] = {}
+
+
+def _turso_credentials() -> tuple[str, str] | None:
+    """Return configured Turso credentials or raise on partial configuration."""
+    url = os.getenv("TURSO_DATABASE_URL", "").strip()
+    token = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+    if bool(url) != bool(token):
+        raise sqlite3.OperationalError(
+            "Turso configuration requires both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN."
+        )
+    return (url, token) if url else None
+
+
+def uses_turso() -> bool:
+    """Whether database operations are configured for the remote Turso database."""
+    return _turso_credentials() is not None
+
+
+def database_identity(path: DatabasePath = None) -> tuple:
+    """Return a non-secret identity that changes when a SQLite file is replaced."""
+    credentials = _turso_credentials()
+    if credentials:
+        return ("turso", credentials[0])
+
+    target = Path(path if path is not None else (
+        os.getenv("LEADS_DB_PATH") or DEFAULT_PATH
+    )).expanduser().resolve()
+    try:
+        details = target.stat()
+    except FileNotFoundError:
+        return ("sqlite", str(target), None)
+    replacement_marker = getattr(details, "st_birthtime_ns", None)
+    if replacement_marker is None and os.name == "nt":
+        replacement_marker = details.st_ctime_ns
+    return (
+        "sqlite", str(target), details.st_dev, details.st_ino, replacement_marker,
+    )
+
+
+def catalogue_cache_identity(path: DatabasePath = None) -> tuple:
+    """Return a database-scoped catalogue key with a local-write revision marker."""
+    identity = database_identity(path)
+    if identity[0] == "turso":
+        return identity, None
+
+    target = Path(identity[1])
+    revision = []
+    for sidecar in (target, target.with_name(target.name + "-wal")):
+        try:
+            details = sidecar.stat()
+            revision.append((details.st_size, details.st_mtime_ns))
+        except FileNotFoundError:
+            revision.append(None)
+    return identity, tuple(revision)
+
+
+def _sqlite_file_revision(path: DatabasePath = None) -> tuple:
+    """Read local database and WAL metadata without opening a connection."""
+    identity = database_identity(path)
+    target = Path(identity[1])
+    revision = []
+    for file_path in (target, target.with_name(target.name + "-wal")):
+        try:
+            details = file_path.stat()
+            revision.append((details.st_size, details.st_mtime_ns))
+        except FileNotFoundError:
+            revision.append(None)
+    return tuple(revision)
+
+
+def _raise_remote_error(error: Exception) -> None:
+    """Translate remote-driver errors into the sqlite3 errors used by services."""
+    import libsql
+
+    detail = str(error).upper()
+    is_constraint = isinstance(error, libsql.IntegrityError) or any(
+        marker in detail for marker in ("SQLITE_CONSTRAINT", "CONSTRAINT FAILED")
+    )
+    if is_constraint:
+        raise sqlite3.IntegrityError("Turso rejected a database constraint.") from None
+    raise sqlite3.OperationalError("Turso database operation failed.") from None
 
 
 @contextmanager
 def connection(
     path: DatabasePath = None, *, write: bool = False
-) -> Iterator[sqlite3.Connection]:
-    """Open a SQLite connection and commit or roll back before closing."""
+) -> Iterator[sqlite3.Connection | RemoteConnection]:
+    """Open the configured database and commit or roll back before closing."""
+    credentials = _turso_credentials()
+    if credentials:
+        try:
+            import libsql
+        except ImportError:
+            raise sqlite3.OperationalError(
+                "Turso is configured but the database driver is not installed."
+            ) from None
+
+        try:
+            conn = libsql.connect(
+                database=credentials[0], auth_token=credentials[1]
+            )
+        except libsql.Error as error:
+            _raise_remote_error(error)
+        except OSError:
+            raise sqlite3.OperationalError("Turso database is unavailable.") from None
+        except (TypeError, ValueError):
+            raise sqlite3.OperationalError("Turso configuration is invalid.") from None
+        try:
+            remote_conn = RemoteConnection(conn)
+            remote_conn.row_factory = sqlite3.Row
+            with closing(remote_conn), remote_conn:
+                if write:
+                    remote_conn.execute("PRAGMA foreign_keys = ON")
+                    remote_conn.execute("BEGIN IMMEDIATE")
+                yield remote_conn
+        except libsql.Error as error:
+            _raise_remote_error(error)
+        except OSError:
+            raise sqlite3.OperationalError("Turso database is unavailable.") from None
+        return
+
     target = Path(path if path is not None else (
         os.getenv("LEADS_DB_PATH") or DEFAULT_PATH
     )).expanduser()
@@ -40,7 +159,59 @@ def connection(
 
 
 def initialize(path: DatabasePath = None) -> None:
-    """Create the schema without changing any existing rows."""
+    """Initialize each database once per process, retrying if initialization fails."""
+    with _INITIALIZATION_LOCK:
+        identity = database_identity(path)
+        if identity[0] == "turso":
+            if identity in _INITIALIZED_DATABASES:
+                return
+            if _remote_schema_initialized(path):
+                # This index is created last inside the schema transaction. Its
+                # presence means migrations and course seeding committed earlier.
+                _INITIALIZED_DATABASES[identity] = None
+                return
+        else:
+            revision = _sqlite_file_revision(path)
+            if identity in _INITIALIZED_DATABASES:
+                if _INITIALIZED_DATABASE_REVISIONS.get(identity) == revision:
+                    return
+                # A file change may be an ordinary data write or a schema change.
+                # Check SQLite's schema counter only after the cheap metadata check.
+                current_version = _sqlite_schema_version(path)
+                if _INITIALIZED_DATABASES[identity] == current_version:
+                    _INITIALIZED_DATABASE_REVISIONS[identity] = _sqlite_file_revision(path)
+                    return
+        initialized_version = _initialize_schema(path)
+        # The schema helper returns only after its connection context committed.
+        initialized_identity = database_identity(path)
+        if initialized_identity[0] == "sqlite":
+            version = (
+                initialized_version if initialized_version is not None
+                else _sqlite_schema_version(path)
+            )
+            _INITIALIZED_DATABASES[initialized_identity] = version
+            _INITIALIZED_DATABASE_REVISIONS[initialized_identity] = _sqlite_file_revision(path)
+        else:
+            _INITIALIZED_DATABASES[initialized_identity] = None
+
+
+def _remote_schema_initialized(path: DatabasePath = None) -> bool:
+    """Check the transactional schema-completion marker with one remote query."""
+    with connection(path) as conn:
+        return conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+            ("activity_email_event_support",),
+        ).fetchone() is not None
+
+
+def _sqlite_schema_version(path: DatabasePath = None) -> int:
+    """Read SQLite's local schema counter without running schema initialization."""
+    with connection(path) as conn:
+        return int(conn.execute("PRAGMA schema_version").fetchone()[0])
+
+
+def _initialize_schema(path: DatabasePath = None) -> int | None:
+    """Create or migrate the schema without changing existing rows."""
     with connection(path, write=True) as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS courses (
@@ -94,7 +265,7 @@ def initialize(path: DatabasePath = None) -> None:
             SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'activity_logs'
         """).fetchone() and not conn.execute("""
             SELECT 1 FROM sqlite_master WHERE type = 'index'
-                AND name = 'activity_one_score'
+                AND name = 'activity_email_event_support'
         """).fetchone()
         if legacy_activity:
             conn.execute("ALTER TABLE activity_logs RENAME TO activity_logs_legacy")
@@ -103,7 +274,11 @@ def initialize(path: DatabasePath = None) -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 lead_id INTEGER NOT NULL REFERENCES leads(id),
                 event_type TEXT NOT NULL
-                    CHECK (event_type IN ('LEAD_CREATED', 'LEAD_SCORED', 'LEAD_STATUS_UPDATED')),
+                    CHECK (event_type IN (
+                        'LEAD_CREATED', 'LEAD_SCORED', 'LEAD_STATUS_UPDATED',
+                        'ENQUIRY_CONFIRMATION_EMAIL_SENT',
+                        'ENQUIRY_CONFIRMATION_EMAIL_FAILED'
+                    )),
                 description TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )
@@ -131,6 +306,24 @@ def initialize(path: DatabasePath = None) -> None:
             CREATE INDEX IF NOT EXISTS activity_lead_created
             ON activity_logs (lead_id, created_at DESC, id DESC)
         """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS activity_email_event_support
+            ON activity_logs (event_type)
+        """)
+        schema_version = (
+            None if _turso_credentials()
+            else int(conn.execute("PRAGMA schema_version").fetchone()[0])
+        )
+    return schema_version
+
+
+def active_courses(path: DatabasePath = None) -> list[dict]:
+    """Return the complete active catalogue in stable order without initializing it."""
+    with connection(path) as conn:
+        rows = conn.execute("""
+            SELECT * FROM courses WHERE is_active = 1 ORDER BY title, id
+        """)
+        return [dict(row) for row in rows]
 
 
 def insert_if_new(
@@ -176,6 +369,20 @@ def insert_if_new(
 def get_lead(lead_id: int, path: DatabasePath = None) -> dict | None:
     with connection(path) as conn:
         row = conn.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def get_enquiry_confirmation_data(
+    lead_id: int, path: DatabasePath = None
+) -> dict | None:
+    """Read only the committed fields required by the customer confirmation."""
+    with connection(path) as conn:
+        row = conn.execute("""
+            SELECT leads.id, leads.full_name, leads.email, leads.experience_level,
+                   leads.preferred_timeline, courses.title AS course_title
+            FROM leads LEFT JOIN courses ON courses.id = leads.course_id
+            WHERE leads.id = ?
+        """, (lead_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -235,20 +442,39 @@ def search_leads(
 ) -> list[dict]:
     """Find literal text matches within the requested status and page."""
     with connection(path) as conn:
-        conn.create_function("casefold", 1, str.casefold, deterministic=True)
+        remote = uses_turso()
+        if not remote:
+            conn.create_function("casefold", 1, str.casefold, deterministic=True)
+        limit_clause = "" if remote else "LIMIT :limit OFFSET :offset"
+        search_clause = (
+            "AND (:search = '' OR 1 = 1)" if remote else
+            "AND (:search = '' OR instr(casefold(leads.full_name), :search) > 0 "
+            "OR instr(casefold(leads.email), :search) > 0 "
+            "OR instr(casefold(leads.area_of_interest), :search) > 0)"
+        )
+        parameters = {
+            "status": status, "search": search.casefold(),
+            "course": course_id, "priority": priority,
+        }
+        if not remote:
+            parameters.update({"limit": limit, "offset": offset})
         rows = conn.execute("""
             SELECT leads.*, courses.title AS course_title
             FROM leads LEFT JOIN courses ON courses.id = leads.course_id
             WHERE (:status IS NULL OR leads.status = :status)
               AND (:course IS NULL OR leads.course_id = :course)
               AND (:priority IS NULL OR leads.lead_priority = :priority)
-              AND (:search = '' OR instr(casefold(leads.full_name), :search) > 0
-                OR instr(casefold(leads.email), :search) > 0
-                OR instr(casefold(leads.area_of_interest), :search) > 0)
-            ORDER BY leads.id DESC LIMIT :limit OFFSET :offset
-        """, {"status": status, "search": search.casefold(),
-              "limit": limit, "offset": offset, "course": course_id, "priority": priority})
-        return [dict(row) for row in rows]
+        """ + search_clause + " ORDER BY leads.id DESC " + limit_clause, parameters)
+        results = [dict(row) for row in rows]
+        if remote:
+            if search:
+                needle = search.casefold()
+                results = [row for row in results if any(
+                    needle in str(row.get(field) or "").casefold()
+                    for field in ("full_name", "email", "area_of_interest")
+                )]
+            return results[offset:offset + limit]
+        return results
 
 
 def query_courses(
@@ -258,23 +484,35 @@ def query_courses(
 ) -> list[dict]:
     """Look up active catalogue records using bound filter values."""
     with connection(path) as conn:
-        conn.create_function("casefold", 1, str.casefold, deterministic=True)
+        remote = uses_turso()
+        if not remote:
+            conn.create_function("casefold", 1, str.casefold, deterministic=True)
+        search_clause = (
+            "AND (:search = '' OR 1 = 1)" if remote else
+            "AND (:search = '' OR instr(casefold(title), :search) > 0 "
+            "OR instr(casefold(skills), :search) > 0)"
+        )
         rows = conn.execute("""
             SELECT * FROM courses WHERE is_active = 1
               AND (:category IS NULL OR category = :category)
               AND (:level IS NULL OR difficulty = :level)
               AND (:price IS NULL OR price <= :price)
               AND (:hours IS NULL OR duration_hours <= :hours)
-              AND (:search = '' OR instr(casefold(title), :search) > 0
-                OR instr(casefold(skills), :search) > 0)
+        """ + search_clause + """
             ORDER BY CASE WHEN :sort = 'price' THEN price END,
                      CASE WHEN :sort = 'duration' THEN duration_hours END, title, id
-            LIMIT 100
         """, {
             "category": category, "level": difficulty, "price": max_price,
             "hours": max_hours, "search": search.casefold(), "sort": sort,
         })
-        return [dict(row) for row in rows]
+        results = [dict(row) for row in rows]
+        if remote and search:
+            needle = search.casefold()
+            results = [row for row in results if any(
+                needle in str(row.get(field) or "").casefold()
+                for field in ("title", "skills")
+            )]
+        return results[:100]
 
 
 def active_course(conn: sqlite3.Connection, course_id: int) -> dict | None:

@@ -19,6 +19,8 @@ APP = Path(__file__).resolve().parents[1] / "app.py"
 def path(tmp_path, monkeypatch):
     database = tmp_path / "skillpath.db"
     monkeypatch.setenv("LEADS_DB_PATH", str(database))
+    monkeypatch.setenv("TURSO_DATABASE_URL", "")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "")
     monkeypatch.setenv("GOOGLE_API_KEY", "synthetic-key")
     return database
 

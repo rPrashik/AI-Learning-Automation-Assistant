@@ -5,6 +5,9 @@ import os
 import streamlit as st
 
 from services.course_service import CourseError, list_courses
+from services.automation_service import (
+    ActivityError, ENQUIRY_CONFIRMATION_EMAIL_SENT, list_activities,
+)
 from services.lead_service import LeadError, submit_lead
 from services.scoring_service import INTENT_POINTS, TIMELINE_POINTS
 from ui.layout import show_navigation
@@ -31,7 +34,19 @@ def submit_enquiry() -> None:
     except (ValueError, LeadError) as error:
         state.lead_result = (False, str(error))
     else:
-        state.lead_result = (True, f"Enquiry submitted. Lead ID: {lead_id}")
+        try:
+            email_sent = any(
+                event["event_type"] == ENQUIRY_CONFIRMATION_EMAIL_SENT
+                for event in list_activities(limit=5, offset=0, lead_id=lead_id)
+            )
+        except ActivityError:
+            email_sent = False
+        confirmation = (
+            "Your enquiry has been submitted successfully. Details have been sent to your email."
+            if email_sent else
+            "Your enquiry has been submitted successfully. We couldn't confirm email delivery."
+        )
+        state.lead_result = (True, f"{confirmation} Lead ID: {lead_id}")
         for key in ("lead_name", "lead_email", "lead_phone", "lead_enquiry"):
             state[key] = ""
         state.lead_area = None

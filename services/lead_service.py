@@ -1,14 +1,19 @@
 """Validate and manage consented leads for internal callers."""
 
 import sqlite3
+import logging
 
 from database import db
-from services.automation_service import LEAD_CREATED, record_activity, record_lead_score
+from services import email_service
+from services.automation_service import (
+    LEAD_CREATED, record_activity, record_confirmation_email, record_lead_score,
+)
 from services.scoring_service import score_lead
 from utils.validators import EXPERIENCE_LEVELS, validate_lead
 
 DEFAULT_DUPLICATE_WINDOW_SECONDS = 300
 STORAGE_ERROR = "Lead storage is unavailable. Try again later."
+LOGGER = logging.getLogger(__name__)
 
 
 class LeadError(Exception):
@@ -61,6 +66,20 @@ def submit_lead(
         raise LeadError(STORAGE_ERROR) from None
     if lead_id is None:
         raise LeadError("This enquiry was already submitted recently.")
+
+    # The lead and its core activity rows are committed before any network call.
+    try:
+        email_sent = email_service.send_enquiry_confirmation(lead_id, db_path=db_path)
+    except Exception as error:
+        email_sent = False
+        LOGGER.warning("Enquiry confirmation email failed (%s)", type(error).__name__)
+    if email_sent is not None:
+        try:
+            with db.connection(db_path, write=True) as conn:
+                record_confirmation_email(conn, lead_id, email_sent)
+        except (sqlite3.Error, OSError, ValueError) as error:
+            # Email and lead outcomes are already complete; logging must not invalidate them.
+            LOGGER.warning("Enquiry email activity could not be recorded (%s)", type(error).__name__)
     return lead_id
 
 

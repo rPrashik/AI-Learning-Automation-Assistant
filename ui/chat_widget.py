@@ -1,16 +1,16 @@
 """Compact Nixia chat using the existing session history and request pipeline."""
 
+from __future__ import annotations
+
 import streamlit as st
 
 from config import get_google_api_key
-from services import llm_service
-from services.course_advisor import AdvisorReply, advise
 from services.course_service import CourseError, list_courses
 from ui.catalogue import enquire, open_course
 from ui.chat_controls import allow_request, show_message
 from utils.validators import MAX_QUESTION_CHARS, validate_question
 
-GREETING = "Hii! I'm Nixia. How may I help you?"
+GREETING = "Hii! I'm Nixia. What may I help you with? Choose a path below or ask me a question."
 ACTION_PAGES = {
     "courses": ("pages/courses.py", "Explore Courses"),
     "roadmap": ("pages/roadmap.py", "Open Learning Roadmap"),
@@ -18,12 +18,15 @@ ACTION_PAGES = {
 }
 
 
+def advise(*args, **kwargs):
+    """Load the course advisor only when the user submits a chat question."""
+    from services.course_advisor import advise as course_advisor
+
+    return course_advisor(*args, **kwargs)
+
+
 def set_chat_open(is_open: bool) -> None:
     st.session_state.nixia_chat_open = is_open
-
-
-def dismiss_hint() -> None:
-    st.session_state.nixia_hint_dismissed = True
 
 
 def clear_chat() -> None:
@@ -34,6 +37,8 @@ def clear_chat() -> None:
 
 def advisor_invoke(messages, **kwargs):
     """Count each Gemini call, including intent extraction and selection."""
+    from services import llm_service
+
     if not allow_request():
         raise llm_service.ChatError("Chat request limit reached. Try again in a minute.")
     return llm_service.invoke_model(messages, **kwargs)
@@ -41,13 +46,16 @@ def advisor_invoke(messages, **kwargs):
 
 def submit_advisor_question(question, history, cards, context, conversation) -> None:
     """Record a validated advisor turn without changing the shared text format."""
+    from services import llm_service
+
     try:
         question = validate_question(question)
         with conversation:
             show_message("user", question, compact_key="pending")
-            with st.spinner("Checking the catalogue..."):
+            with st.spinner("Thinking..."):
                 reply = advise(
                     question, previous_ids=context[0], focused_id=context[1],
+                    conversation=history,
                     invoke=advisor_invoke,
                 )
     except (ValueError, CourseError, llm_service.ChatError) as error:
@@ -97,13 +105,6 @@ def show_recommendations(reply: AdvisorReply, courses: dict[int, dict], turn: in
 def show_chat_widget() -> None:
     """Render the launcher and, on request, its overlay chat."""
     is_open = st.session_state.get("nixia_chat_open", False)
-    if not is_open and not st.session_state.get("nixia_hint_dismissed"):
-        with st.container(key="nixia_chat_hint", horizontal=True,
-                          vertical_alignment="center", gap="xsmall"):
-            st.markdown("Can we help?")
-            st.button("Dismiss chat hint", icon=":material/close:", type="tertiary",
-                      key="nixia_dismiss_hint", on_click=dismiss_hint)
-
     with st.container(key="nixia_launcher", width="content"):
         st.button(
             "Minimize Nixia chat" if is_open else "Open Nixia chat",
@@ -144,6 +145,36 @@ def show_chat_widget() -> None:
             )
             with conversation:
                 show_message("assistant", GREETING, compact_key="greeting")
+                if not history:
+                    with st.container(key="nixia_start_options", gap="xsmall"):
+                        if st.button(
+                            "1 · Build an AI Learning Roadmap",
+                            key="nixia_start_roadmap", width="stretch",
+                        ):
+                            set_chat_open(False)
+                            st.switch_page("pages/roadmap.py")
+                        if st.button(
+                            "2 · Explore Courses", key="nixia_start_explore", width="stretch",
+                        ):
+                            set_chat_open(False)
+                            st.session_state.pop("course_detail", None)
+                            st.session_state.catalogue_prefill = {}
+                            st.switch_page("pages/courses.py")
+                        if st.button(
+                            "3 · Course Enquiry", key="nixia_start_enquiry", width="stretch",
+                        ):
+                            set_chat_open(False)
+                            st.switch_page("pages/lead_form.py")
+                        if st.button(
+                            "4 · Get a course recommendation",
+                            key="nixia_start_recommendation", width="stretch",
+                        ):
+                            submit_advisor_question("4", history, cards, context, conversation)
+                        if st.button(
+                            "5 · Ask me about a topic", key="nixia_start_topic", width="stretch",
+                        ):
+                            set_chat_open(False)
+                            st.switch_page("pages/chatbot.py")
                 for index, (question, reply) in enumerate(history):
                     show_message("user", question, compact_key=f"question_{index}")
                     show_message("assistant", reply, compact_key=f"reply_{index}")

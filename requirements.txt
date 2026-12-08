@@ -2,3 +2,4 @@ langchain-google-genai>=4,<5
 langchain-core>=1.8.5,<2
 python-dotenv>=1,<2
 streamlit>=1.67,<2
+libsql-py>=1,<2
