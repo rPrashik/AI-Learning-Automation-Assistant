@@ -2,13 +2,8 @@
 **
 !Dockerfile
 !requirements.txt
-!requirements-dev.txt
 !app.py
 !config.py
-!main.py
-!setup_admin.py
-!lead_cli.py
-!admin_cli.py
 !.streamlit/
 !.streamlit/config.toml
 !database/
@@ -24,8 +19,6 @@
 !ui/*.css
 !utils/
 !utils/*.py
-!tests/
-!tests/*.py
 
 **/.env*
 **/*.env

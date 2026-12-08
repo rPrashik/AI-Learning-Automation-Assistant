@@ -95,9 +95,7 @@ and tables using lighter Streamlit components.
 | `services/` and `prompts/` | Gemini and LangChain integration, course and roadmap logic, leads, and administrator authentication |
 | `database/` | Local SQLite, Turso selection and compatibility adapter, schema, and demo course seeding |
 | `utils/` | Shared input validation |
-| `tests/` | Automated service, adapter, Streamlit, and optional live Turso tests |
 | `Dockerfile` and `compose.yaml` | Linux container build and local persistent storage |
-| `docs/` | [Terminal tools and backend reference](docs/terminal-and-backend.md) |
 
 Local environment files, SQLite records, verification screenshots, and Python
 caches are excluded from version control. Use `.env.example` as the configuration
@@ -162,12 +160,6 @@ The AI provider boundary removes recognizable email addresses and phone
 numbers. Keep sensitive information out of chats and learning profiles,
 since pattern-based filtering can miss unusual formats.
 
-Install the test dependency with
-`.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`, then
-run `.\.venv\Scripts\python.exe -m pytest -q`.
-Streamlit AppTest uses mocked Gemini replies, synthetic administrator
-credentials, and temporary databases.
-
 ## Run with Docker
 
 Start Docker Desktop in Linux containers mode on Windows, or use Docker Engine
@@ -207,19 +199,14 @@ outside the image and volume. Container restarts, recreation, and
 `docker compose down` preserve the named volume. Avoid `down --volumes` for a
 volume containing records you need.
 
-### Linux tests and verification
+### Docker verification
 
 ```powershell
-docker build --target test -t nixia:test .
-docker run --rm --network none nixia:test
 docker image inspect nixia:local --format '{{.Size}}'
 $nixiaContainer = docker compose ps -q nixia
 docker stats --no-stream $nixiaContainer
 docker scout cves nixia:local
 ```
-
-The test stage includes pytest and fixtures. The production stage inherits
-the runtime without the test stage.
 
 For browser persistence checks, use a separate Compose project such as
 `docker compose -p nixia-verification up --build -d --wait` on a different

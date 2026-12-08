@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.12-slim-bookworm AS production
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -32,14 +32,3 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; port = os.environ.get('PORT') or os.environ.get('STREAMLIT_SERVER_PORT') or '8501'; urllib.request.urlopen(f'http://127.0.0.1:{port}/_stcore/health', timeout=3).close()"]
 
 CMD ["sh", "-c", "python -c 'from database.db import initialize; initialize()' && exec python -m streamlit run app.py --server.port=\"${PORT:-${STREAMLIT_SERVER_PORT:-8501}}\""]
-
-FROM runtime AS test
-USER root
-COPY requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements-dev.txt
-COPY tests/*.py tests/
-COPY main.py setup_admin.py lead_cli.py admin_cli.py ./
-USER 10001:10001
-CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
-
-FROM runtime AS production
