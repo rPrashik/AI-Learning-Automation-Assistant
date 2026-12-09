@@ -7,6 +7,16 @@ Course.hub is a learning and course discovery platform with 18 demonstration
 courses across six categories. Course descriptions and INR prices are
 illustrative.
 
+## Screenshots
+
+**Homepage**
+
+![Course.hub homepage with course discovery and AI guidance](docs/assets/coursehub-home.png)
+
+**Course catalogue**
+
+![Course.hub course cards, search field, and category filters](docs/assets/coursehub-catalogue.png)
+
 ## Architecture
 
 ```mermaid
