@@ -3,6 +3,8 @@
 
 **Discover. Learn. Build Your Career.**
 
+**[Open Course.hub](https://course-ai-assistant.streamlit.app/)**
+
 Course.hub is a learning and course discovery platform with 18 demonstration
 courses across six categories. Course descriptions and INR prices are
 illustrative.
